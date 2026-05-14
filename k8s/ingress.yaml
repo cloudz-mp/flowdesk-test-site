@@ -1,0 +1,24 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: flowdesk-test-site
+  namespace: aiops
+  labels:
+    app.kubernetes.io/name: flowdesk-test-site
+spec:
+  ingressClassName: public-nginx
+  tls:
+    - hosts:
+        - flowdesk.ags.cloudzcp.net
+      secretName: wildcard-ags-cloudzcp-net-cert
+  rules:
+    - host: flowdesk.ags.cloudzcp.net
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: flowdesk-test-site
+                port:
+                  number: 80

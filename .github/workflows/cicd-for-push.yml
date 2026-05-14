@@ -1,0 +1,67 @@
+# Trigger: push to main. Builds Vite SPA image, pushes to zcr, rolls aiops/flowdesk-test-site.
+name: cicd-for-push
+
+on:
+  push:
+    branches:
+      - main
+
+env:
+  REGISTRY: zcr.cloudzcp.net
+  REPOSITORY: zcr.cloudzcp.net/cloudzcp/flowdesk-test-site
+  NAMESPACE: aiops
+  DEPLOYMENT: flowdesk-test-site
+  CONTAINER: flowdesk-test-site
+
+jobs:
+  build-push:
+    runs-on: ubuntu-latest
+    outputs:
+      tags: ${{ steps.meta.outputs.tags }}
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Private Docker Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ secrets.PRIVATE_REGISTRY_USERNAME }}
+          password: ${{ secrets.PRIVATE_REGISTRY_PASSWORD }}
+
+      - name: Extract metadata (tags, labels) for Docker
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: |
+            ${{ env.REPOSITORY }}
+          tags: |
+            type=ref,event=branch,suffix=-{{date 'YYYYMMDD-HHmmss' tz='Asia/Seoul'}}
+
+      - name: Build and push Docker images to Private Registry
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build-push
+    steps:
+      - name: Install kubectl
+        uses: azure/setup-kubectl@v4
+
+      - name: Set image on deployment
+        run: |
+          mkdir -p $HOME/.kube
+          echo "${{ secrets.AGS_KUBE_CONFIG }}" > $HOME/.kube/config
+          kubectl config set-context --current --namespace=${{ env.NAMESPACE }}
+          kubectl set image deployment/${{ env.DEPLOYMENT }} ${{ env.CONTAINER }}=${{ needs.build-push.outputs.tags }}

@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flowdesk-test-site
+  namespace: aiops
+  labels:
+    app.kubernetes.io/name: flowdesk-test-site
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: flowdesk-test-site
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: flowdesk-test-site
+    spec:
+      imagePullSecrets:
+        - name: zcr-cloudzcp-net-robot-secret
+      containers:
+        - name: flowdesk-test-site
+          image: zcr.cloudzcp.net/cloudzcp/flowdesk-test-site:placeholder
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 3000
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
